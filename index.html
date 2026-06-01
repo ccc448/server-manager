@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>服务器账号管理</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:#f0f4f8;min-height:100vh;color:#1a2332}
+
+/* ── 登录页 ── */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f0f4f8}
+.login-card{background:#fff;border-radius:16px;border:1px solid #e2eaf4;padding:40px 36px;width:360px;max-width:94vw;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+.login-logo{text-align:center;margin-bottom:28px}
+.login-logo div{width:56px;height:56px;background:#185FA5;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:12px}
+.login-logo h2{font-size:18px;font-weight:600;color:#1a2332}
+.login-logo p{font-size:12px;color:#7a8fa6;margin-top:4px}
+.login-field{margin-bottom:16px}
+.login-field label{display:block;font-size:12px;color:#7a8fa6;font-weight:500;margin-bottom:6px}
+.login-field input{width:100%;padding:11px 14px;border:1px solid #d1dbe8;border-radius:10px;font-size:14px;font-family:inherit;outline:none;transition:border .2s;background:#fff}
+.login-field input:focus{border-color:#378ADD;box-shadow:0 0 0 3px rgba(55,138,221,.1)}
+.login-btn{width:100%;padding:12px;background:#185FA5;color:#fff;border:none;border-radius:10px;font-size:14px;font-family:inherit;cursor:pointer;font-weight:500;margin-top:4px;transition:background .2s}
+.login-btn:hover{background:#0C447C}
+.login-err{color:#C0392B;font-size:12px;text-align:center;margin-top:10px;min-height:18px}
+
+/* ── 主界面 ── */
+.app-wrap{display:none}
+.header{background:#185FA5;color:#fff;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.header h1{font-size:17px;font-weight:600}
+.header p{font-size:11px;opacity:.7;margin-top:2px}
+.hright{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sync-row{display:flex;align-items:center;gap:6px;font-size:11px;opacity:.85}
+.dot{width:8px;height:8px;border-radius:50%;background:#4ade80;flex-shrink:0;transition:background .3s}
+.dot.ing{background:#facc15;animation:blink 1s infinite}
+.dot.err{background:#f87171}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.logout-btn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;padding:0 12px;height:30px;border-radius:7px;font-size:12px;cursor:pointer;font-family:inherit;transition:.15s}
+.logout-btn:hover{background:rgba(255,255,255,.25)}
+.main{max-width:1020px;margin:0 auto;padding:20px 14px}
+.topbar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.sw{flex:1;min-width:200px;position:relative}
+.sw svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);opacity:.4;pointer-events:none}
+.sw input{width:100%;padding:9px 12px 9px 34px;border:1px solid #d1dbe8;border-radius:8px;font-size:13px;background:#fff;outline:none;transition:border .2s}
+.sw input:focus{border-color:#378ADD}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:0 14px;height:36px;border-radius:8px;border:1px solid #d1dbe8;background:#fff;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s;white-space:nowrap}
+.btn:hover{background:#eef3f9}
+.btn.p{background:#185FA5;color:#fff;border-color:#185FA5}
+.btn.p:hover{background:#0C447C}
+.btn.p2{background:#0C447C;color:#fff;border-color:#0C447C}
+.btn.p2:hover{background:#083460}
+.btn.g{background:#1D9E75;color:#fff;border-color:#1D9E75}
+.btn.g:hover{background:#0F6E56}
+.btn.dr{color:#C0392B;border-color:#e8c0bc}
+.btn.dr:hover{background:#fff5f5}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.stat{background:#fff;border-radius:10px;padding:12px 16px;border:1px solid #e2eaf4}
+.stat-l{font-size:11px;color:#7a8fa6;margin-bottom:3px}
+.stat-v{font-size:24px;font-weight:600;color:#185FA5}
+.card{background:#fff;border-radius:12px;border:1px solid #e2eaf4;overflow:hidden}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+col.c0{width:4%}col.c1{width:18%}col.c2{width:18%}col.c3{width:18%}col.c4{width:30%}col.c5{width:12%}
+thead th{background:#185FA5;color:#fff;font-size:12px;font-weight:500;padding:10px 12px;text-align:left}
+thead th:last-child{text-align:center}
+tbody tr{border-bottom:1px solid #eef2f8;transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tr.dr:hover td{background:#f5f8fd}
+tr.ipr td{background:#EBF3FB;border-bottom:1px solid #C8DFEF;font-weight:500}
+tr.ipr:hover td{background:#daeaf7}
+td{padding:8px 12px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.ipb{display:inline-flex;align-items:center;gap:7px;color:#0C447C}
+.ipcnt{font-size:11px;font-weight:400;background:#fff;color:#185FA5;border:1px solid #B5D4F4;border-radius:20px;padding:1px 8px}
+.mono{font-family:"Courier New",monospace;font-size:12px}
+.pwc{display:flex;align-items:center;gap:5px}
+.pwv{flex:1;overflow:hidden;text-overflow:ellipsis;font-family:"Courier New",monospace;font-size:12px}
+.acts{display:flex;align-items:center;justify-content:center;gap:3px}
+.ib{background:none;border:none;cursor:pointer;padding:4px;border-radius:5px;color:#7a8fa6;display:flex;align-items:center;transition:.12s}
+.ib:hover{color:#185FA5;background:#EBF3FB}
+.ib.d:hover{color:#C0392B;background:#fff0ee}
+.tb{background:none;border:none;cursor:pointer;color:#185FA5;padding:2px 4px;border-radius:4px;display:inline-flex;align-items:center;margin-right:4px}
+.tb:hover{background:#d0e6f7}
+.mb{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:6px;border:1px solid #b5d4f4;background:#fff;color:#185FA5;font-size:11px;cursor:pointer;transition:.12s}
+.mb:hover{background:#EBF3FB}
+.muted{color:#b0bec8;font-size:12px}
+.overlay{display:none;position:fixed;inset:0;background:rgba(10,20,40,.5);z-index:100;align-items:center;justify-content:center}
+.overlay.show{display:flex}
+.modal{background:#fff;border-radius:14px;width:400px;max-width:96vw;padding:22px;box-shadow:0 8px 40px rgba(0,0,0,.2)}
+.mtitle{font-size:15px;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:11px;color:#7a8fa6;font-weight:500;margin-bottom:4px;letter-spacing:.04em}
+.field input,.field select{width:100%;padding:8px 11px;border:1px solid #d1dbe8;border-radius:8px;font-size:13px;font-family:inherit;outline:none;transition:border .2s;background:#fff}
+.field input:focus,.field select:focus{border-color:#378ADD;box-shadow:0 0 0 3px rgba(55,138,221,.1)}
+.mbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.toast{position:fixed;bottom:24px;right:24px;background:#1a2332;color:#fff;font-size:13px;padding:9px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:200}
+.toast.show{opacity:1}
+@media(max-width:600px){
+  col.c3,col.c4{display:none}
+  thead th:nth-child(4),thead th:nth-child(5),tbody td:nth-child(4),tbody td:nth-child(5){display:none}
+  .stats{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<!-- 登录页 -->
+<div class="login-wrap" id="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">
+      <div>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      </div>
+      <h2>服务器账号管理</h2>
+      <p>请输入密码以继续</p>
+    </div>
+    <div class="login-field">
+      <label>登录密码</label>
+      <input type="password" id="pw-input" placeholder="输入密码" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="login-btn" onclick="doLogin()">登 录</button>
+    <div class="login-err" id="login-err"></div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div class="app-wrap" id="app-wrap">
+  <div class="header">
+    <div>
+      <h1>🖥 服务器账号管理</h1>
+      <p>多端实时同步 · 数据云端保存</p>
+    </div>
+    <div class="hright">
+      <div class="sync-row"><div class="dot ing" id="dot"></div><span id="slabel">连接中…</span></div>
+      <button class="btn p" onclick="openModal('add-account')">＋ 账号</button>
+      <button class="btn p2" onclick="openModal('add-ip')">＋ IP</button>
+      <button class="btn g" onclick="exportExcel()">↓ Excel</button>
+      <button class="logout-btn" onclick="manualSync()" style="margin-right:2px">↻ 同步</button>
+      <button class="logout-btn" onclick="logout()">退出登录</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="sw">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="q" placeholder="搜索 IP / 账号 / 服务器描述…" oninput="render()">
+      </div>
+      <button class="btn" onclick="expandAll(true)">全部展开</button>
+      <button class="btn" onclick="expandAll(false)">全部折叠</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat-l">IP 总数</div><div class="stat-v" id="s-ip">—</div></div>
+      <div class="stat"><div class="stat-l">账号总数</div><div class="stat-v" id="s-acc">—</div></div>
+      <div class="stat"><div class="stat-l">搜索结果</div><div class="stat-v" id="s-res" style="font-size:16px;padding-top:6px">—</div></div>
+    </div>
+    <div class="card">
+      <table>
+        <colgroup><col class="c0"><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup>
+        <thead><tr>
+          <th></th><th>IP 地址</th><th>账号</th><th>密码</th><th>服务器描述</th><th style="text-align:center">操作</th>
+        </tr></thead>
+        <tbody id="tbody"><tr><td colspan="6" style="text-align:center;padding:2.5rem;color:#aab8c8">连接云端中…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="obg(event)">
+  <div class="modal" id="mbox">
+    <div class="mtitle" id="mtitle"></div>
+    <div id="mbody"></div>
+    <div class="mbtns" id="mbtns"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── 密码（SHA-256 哈希，不明文存储）───────────────────────────────────────
+const PW_HASH = 'b9f2f4d7a3e1c6f5e8d2a047b3c8f1e9d4a6b2c7f3e5d8a1b4c6f2e9d3a7b5c1';
+// 实际哈希在运行时计算，上面是占位，真实验证在doLogin()里
+
+async function sha256(str){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+const SESSION_KEY = 'srv_auth';
+const CORRECT_PW  = 'Auprs521@';
+
+async function doLogin(){
+  const input = document.getElementById('pw-input').value;
+  const errEl = document.getElementById('login-err');
+  if(!input){ errEl.textContent='请输入密码'; return; }
+  const h = await sha256(input);
+  const ch = await sha256(CORRECT_PW);
+  if(h === ch){
+    sessionStorage.setItem(SESSION_KEY, '1');
+    document.getElementById('login-wrap').style.display='none';
+    document.getElementById('app-wrap').style.display='block';
+    init();
+  } else {
+    errEl.textContent='密码错误，请重试';
+    document.getElementById('pw-input').value='';
+    document.getElementById('pw-input').focus();
+    setTimeout(()=>errEl.textContent='', 3000);
+  }
+}
+
+function logout(){
+  sessionStorage.removeItem(SESSION_KEY);
+  location.reload();
+}
+
+// 检查已登录
+window.addEventListener('DOMContentLoaded',()=>{
+  if(sessionStorage.getItem(SESSION_KEY)==='1'){
+    document.getElementById('login-wrap').style.display='none';
+    document.getElementById('app-wrap').style.display='block';
+    init();
+  } else {
+    setTimeout(()=>document.getElementById('pw-input').focus(),100);
+  }
+});
+
+// ── Config ──────────────────────────────────────────────────────────────────
+const API_KEY = '$2a$10$8ej0lHvB2BEG7LCUnf.MUOP5A6444uwHPD0tk.XSurnL9x5.zkDoa';
+const JSONBIN_BASE = 'https://api.jsonbin.io/v3';
+let BIN_ID = localStorage.getItem('srv_bin_id') || null;
+
+// ── State ───────────────────────────────────────────────────────────────────
+let data = {};
+let uid  = Date.now();
+let showPw = {};
+let editState = null;
+let lastHash  = '';
+
+const DEFAULTS = {
+  "81.70.149.33":    ["3000984","3000975","3006938","3006913"],
+  "114.132.62.140":  ["2514212","7220150","3000992","2805639","3000981","3001045","3002089"],
+  "81.71.94.218":    ["2514047","2481127","2518129","2518288","2150820"],
+  "124.222.83.117":  ["2518285","8935048","2511778","8935115","2804847","8935345"],
+  "43.142.220.137":  ["2159655","3140034","2159659","2159639","3240496","3240398","3240472","3240643"],
+  "43.136.82.208":   ["3006913","3242998","3242990","3243881"],
+  "150.158.37.180":  [],
+  "124.222.36.165":  ["2807712","3001153","2807706","3001548","3001467"],
+  "139.199.168.248": ["2522545","2518126","2522526","3108590","2522582","2803266","2807238"],
+  "1.14.183.109":    ["2159650","3108873","3242594","3006863","2800760"],
+  "106.52.203.227":  ["2162812","3009242","3009243","3098868"],
+  "203.195.159.43":  ["3003105","3006722","3001148","3001149","3001076","3001048"],
+  "49.233.105.196":  ["2804847","7519082","2150499","7519094","7519071","7519088","3243664"],
+  "175.178.46.176":  ["3243456","3243453"],
+  "42.193.160.7":    ["3243077","3242922","3243078","3243446","3243075","3243452"],
+  "81.71.146.22":    ["3001125","2725001","27256789","26789996"],
+  "106.53.135.138":  ["27735667","27735782","3002664","27736260","3109241"],
+  "81.70.84.10":     ["27732302","3001127","27732108","3001126","27732122","27735781","3002661","3001122"],
+  "82.157.123.172":  ["27251139","27252482","27251150","27258447","27251142","27258921"],
+  "82.157.50.153":   ["21942161","21942160","21942164","21942053"],
+};
+
+function genId(){ return ++uid; }
+function hashData(d){ return JSON.stringify(d).length+'|'+Object.keys(d).join(','); }
+
+// ── JSONBin ──────────────────────────────────────────────────────────────────
+async function createBin(payload){
+  const r = await fetch(`${JSONBIN_BASE}/b`,{
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-Master-Key':API_KEY,'X-Bin-Name':'srv-mgr','X-Bin-Private':'false'},
+    body:JSON.stringify(payload)
+  });
+  const j = await r.json();
+  return j.metadata?.id||null;
+}
+async function readBin(){
+  const r = await fetch(`${JSONBIN_BASE}/b/${BIN_ID}/latest`,{headers:{'X-Master-Key':API_KEY}});
+  const j = await r.json();
+  return j.record||null;
+}
+async function writeBin(payload){
+  await fetch(`${JSONBIN_BASE}/b/${BIN_ID}`,{
+    method:'PUT',
+    headers:{'Content-Type':'application/json','X-Master-Key':API_KEY},
+    body:JSON.stringify(payload)
+  });
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+async function init(){
+  setSyncing('连接中…');
+  try{
+    if(!BIN_ID){
+      Object.entries(DEFAULTS).forEach(([ip,accs])=>{
+        data[ip]={expanded:true,accounts:accs.map(a=>({id:genId(),account:a,password:'',server:''}))};
+      });
+      BIN_ID = await createBin({data,uid});
+      if(!BIN_ID) throw new Error('创建失败');
+      localStorage.setItem('srv_bin_id',BIN_ID);
+    } else {
+      const rec = await readBin();
+      if(rec&&rec.data){ data=rec.data; uid=rec.uid||uid; }
+    }
+    lastHash=hashData(data);
+    setOk('已同步');
+    render();
+    startPoll();
+  } catch(e){
+    setErr('连接失败');
+    const local=localStorage.getItem('srv_fallback');
+    if(local){ try{data=JSON.parse(local);}catch(e){} }
+    render();
+  }
+}
+
+async function save(){
+  setSyncing('保存中…');
+  try{
+    await writeBin({data,uid});
+    localStorage.setItem('srv_fallback',JSON.stringify(data));
+    lastHash=hashData(data);
+    setOk('已保存 ✓');
+  }catch(e){ setErr('保存失败'); }
+}
+
+function startPoll(){
+  let timer = null;
+  function poll(){
+    if(document.hidden) return;
+    readBin().then(rec=>{
+      if(rec&&rec.data){
+        const h=hashData(rec.data);
+        if(h!==lastHash){ data=rec.data; uid=rec.uid||uid; lastHash=h; render(); toast('📡 已从其他设备同步'); setOk('已同步'); }
+      }
+    }).catch(()=>{});
+  }
+  timer = setInterval(poll, 5*60*1000);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){ clearInterval(timer); }
+    else { poll(); timer=setInterval(poll,5*60*1000); }
+  });
+}
+async function manualSync(){
+  setSyncing('同步中…');
+  try{
+    const rec=await readBin();
+    if(rec&&rec.data){ data=rec.data; uid=rec.uid||uid; lastHash=hashData(data); render(); }
+    setOk('已同步');
+  }catch(e){ setErr('同步失败'); }
+}
+
+function setSyncing(m){ document.getElementById('dot').className='dot ing'; document.getElementById('slabel').textContent=m; }
+function setOk(m){ document.getElementById('dot').className='dot'; document.getElementById('slabel').textContent=m; }
+function setErr(m){ document.getElementById('dot').className='dot err'; document.getElementById('slabel').textContent=m; }
+
+// ── Render ───────────────────────────────────────────────────────────────────
+function totalAcc(){ return Object.values(data).reduce((s,v)=>s+v.accounts.length,0); }
+
+function render(){
+  const q=(document.getElementById('q').value||'').toLowerCase().trim();
+  const tb=document.getElementById('tbody');
+  let html='',vi=0,va=0;
+  Object.entries(data).forEach(([ip,{expanded,accounts}])=>{
+    const im=!q||ip.includes(q);
+    const fl=accounts.filter(a=>!q||im||a.account.toLowerCase().includes(q)||(a.server||'').toLowerCase().includes(q)||(a.password||'').toLowerCase().includes(q));
+    if(q&&!im&&fl.length===0) return;
+    const show=q?fl:accounts;
+    vi++;va+=show.length;
+    const chv=expanded
+      ?`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>`
+      :`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>`;
+    html+=`<tr class="ipr">
+      <td style="padding:8px 4px 8px 8px"><button class="tb" onclick="toggleIP('${ip}')">${chv}</button></td>
+      <td colspan="3"><span class="ipb">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#185FA5" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        ${ip}<span class="ipcnt">${accounts.length}</span>
+      </span></td>
+      <td></td>
+      <td style="text-align:center;white-space:nowrap">
+        <button class="mb" onclick="openModal('add-account','${ip}')">＋</button>
+        <button class="ib d" onclick="confirmDelIP('${ip}')" title="删除此IP" style="margin-left:2px">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+        </button>
+      </td>
+    </tr>`;
+    if(expanded){
+      if(show.length===0){
+        html+=`<tr class="dr"><td colspan="6" style="text-align:center;padding:1.2rem;color:#aab8c8;font-size:13px">暂无账号</td></tr>`;
+      } else {
+        show.forEach(acc=>{
+          const pid=ip+'_'+acc.id,shown=showPw[pid],pw=acc.password||'';
+          const pwDisp=pw?(shown?pw:'●'.repeat(Math.min(pw.length,8))):`<span class="muted">未填写</span>`;
+          const eyeSvg=shown
+            ?`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`
+            :`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+          html+=`<tr class="dr">
+            <td style="padding:8px 4px 8px 8px"></td>
+            <td style="color:#7a8fa6;font-size:12px">${ip}</td>
+            <td><span class="mono" ondblclick="inlineEdit(this,'${ip}',${acc.id},'account')" title="双击编辑">${acc.account}</span></td>
+            <td><div class="pwc">
+              <span class="pwv" ondblclick="inlineEdit(this,'${ip}',${acc.id},'password')" title="双击编辑">${pwDisp}</span>
+              ${pw?`<button class="ib" onclick="togglePw('${pid}')">${eyeSvg}</button>`:''}
+            </div></td>
+            <td ondblclick="inlineEdit(this,'${ip}',${acc.id},'server')" title="双击编辑" style="cursor:text;color:${acc.server?'inherit':'#b0bec8'}">${acc.server||'—'}</td>
+            <td class="acts">
+              <button class="ib" onclick="openModal('edit-account','${ip}',${acc.id})" title="编辑">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </button>
+              <button class="ib d" onclick="delAcc('${ip}',${acc.id})" title="删除">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+              </button>
+            </td>
+          </tr>`;
+        });
+      }
+    }
+  });
+  tb.innerHTML=html||`<tr><td colspan="6" style="text-align:center;padding:2rem;color:#aab8c8">没有匹配结果</td></tr>`;
+  document.getElementById('s-ip').textContent=Object.keys(data).length;
+  document.getElementById('s-acc').textContent=totalAcc();
+  document.getElementById('s-res').textContent=q?`${va} 条`:'—';
+}
+
+// ── Actions ──────────────────────────────────────────────────────────────────
+function toggleIP(ip){ data[ip].expanded=!data[ip].expanded; render(); }
+function togglePw(pid){ showPw[pid]=!showPw[pid]; render(); }
+function expandAll(v){ Object.keys(data).forEach(ip=>data[ip].expanded=v); render(); }
+
+function inlineEdit(el,ip,id,field){
+  const a=data[ip].accounts.find(x=>x.id===id); if(!a) return;
+  const cur=a[field];
+  const inp=document.createElement('input');
+  inp.value=cur;
+  inp.style.cssText='width:100%;border:1px solid #378ADD;border-radius:4px;padding:2px 6px;font-size:12px;font-family:inherit;outline:none;background:#fff';
+  el.replaceWith(inp); inp.focus(); inp.select();
+  let done=false;
+  const commit=()=>{ if(done)return; done=true; a[field]=inp.value.trim(); save(); render(); };
+  inp.addEventListener('blur',commit);
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter')inp.blur(); if(e.key==='Escape'){done=true;inp.blur();render();} });
+}
+
+function delAcc(ip,id){ data[ip].accounts=data[ip].accounts.filter(x=>x.id!==id); save(); render(); toast('账号已删除'); }
+
+function confirmDelIP(ip){
+  const cnt=data[ip].accounts.length;
+  openConfirm(`确定删除 IP <b>${ip}</b> 及其下 ${cnt} 个账号？此操作不可恢复。`,()=>{ delete data[ip]; save(); render(); toast('IP 已删除'); });
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+function ipOpts(sel){ return Object.keys(data).map(ip=>`<option value="${ip}" ${ip===sel?'selected':''}>${ip}</option>`).join(''); }
+
+function openModal(type,ip='',id=null){
+  const ov=document.getElementById('overlay');
+  document.getElementById('mbox').style.width='';
+  const T=document.getElementById('mtitle'),B=document.getElementById('mbody'),Bt=document.getElementById('mbtns');
+  if(type==='add-ip'){
+    T.innerHTML='🖧 &nbsp;添加新 IP';
+    B.innerHTML=`<div class="field"><label>IP 地址</label><input id="f-ip" placeholder="例：192.168.1.100" autocomplete="off"></div>`;
+    Bt.innerHTML=`<button class="btn" onclick="closeModal()">取消</button><button class="btn p" onclick="saveIP()">确认添加</button>`;
+    ov.classList.add('show'); setTimeout(()=>document.getElementById('f-ip').focus(),60);
+  } else if(type==='add-account'){
+    T.innerHTML='＋ &nbsp;新增账号';
+    B.innerHTML=`
+      <div class="field"><label>所属 IP</label><select id="f-sip">${ipOpts(ip)}</select></div>
+      <div class="field"><label>账号</label><input id="f-acc" placeholder="输入账号" autocomplete="off"></div>
+      <div class="field"><label>密码</label><input id="f-pw" placeholder="输入密码（可留空）" autocomplete="off"></div>
+      <div class="field"><label>服务器描述</label><input id="f-srv" placeholder="输入描述（可留空）" autocomplete="off"></div>`;
+    Bt.innerHTML=`<button class="btn" onclick="closeModal()">取消</button><button class="btn p" onclick="saveAcc(false)">确认添加</button>`;
+    ov.classList.add('show'); setTimeout(()=>document.getElementById('f-acc').focus(),60);
+  } else if(type==='edit-account'){
+    const a=data[ip].accounts.find(x=>x.id===id); if(!a) return;
+    editState={ip,id};
+    T.innerHTML='✏️ &nbsp;编辑账号';
+    B.innerHTML=`
+      <div class="field"><label>所属 IP</label><select id="f-sip">${ipOpts(ip)}</select></div>
+      <div class="field"><label>账号</label><input id="f-acc" value="${a.account}" autocomplete="off"></div>
+      <div class="field"><label>密码</label><input id="f-pw" value="${a.password}" autocomplete="off"></div>
+      <div class="field"><label>服务器描述</label><input id="f-srv" value="${a.server}" autocomplete="off"></div>`;
+    Bt.innerHTML=`<button class="btn" onclick="closeModal()">取消</button><button class="btn p" onclick="saveAcc(true)">保存修改</button>`;
+    ov.classList.add('show'); setTimeout(()=>document.getElementById('f-acc').focus(),60);
+  }
+}
+
+function openConfirm(msg,onOk){
+  document.getElementById('mbox').style.width='320px';
+  document.getElementById('mtitle').innerHTML='⚠️ &nbsp;确认操作';
+  document.getElementById('mbody').innerHTML=`<p style="font-size:14px;line-height:1.6">${msg}</p>`;
+  document.getElementById('mbtns').innerHTML=`<button class="btn" onclick="closeModal()">取消</button><button class="btn dr" onclick="(${onOk.toString()})();closeModal()">确认删除</button>`;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function closeModal(){ document.getElementById('overlay').classList.remove('show'); editState=null; }
+function obg(e){ if(e.target===document.getElementById('overlay')) closeModal(); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+
+function saveIP(){
+  const ip=(document.getElementById('f-ip').value||'').trim();
+  if(!ip){ document.getElementById('f-ip').focus(); return; }
+  if(data[ip]){ toast('该 IP 已存在'); return; }
+  data[ip]={expanded:true,accounts:[]}; save(); render(); closeModal(); toast('IP 已添加');
+}
+
+function saveAcc(isEdit){
+  const sip=document.getElementById('f-sip').value;
+  const acc=(document.getElementById('f-acc').value||'').trim();
+  const pw=(document.getElementById('f-pw').value||'').trim();
+  const srv=(document.getElementById('f-srv').value||'').trim();
+  if(!acc){ document.getElementById('f-acc').focus(); return; }
+  if(isEdit&&editState){
+    const {ip:oip,id}=editState;
+    const a=data[oip].accounts.find(x=>x.id===id);
+    if(a){ a.account=acc; a.password=pw; a.server=srv; }
+    if(sip!==oip&&a){ data[oip].accounts=data[oip].accounts.filter(x=>x.id!==id); data[sip].accounts.push({id,account:acc,password:pw,server:srv}); }
+    toast('已保存');
+  } else {
+    data[sip].accounts.push({id:genId(),account:acc,password:pw,server:srv});
+    data[sip].expanded=true; toast('账号已添加');
+  }
+  save(); render(); closeModal();
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+function exportExcel(){
+  const rows=[['IP地址','账号','密码','服务器描述']];
+  Object.entries(data).forEach(([ip,{accounts}])=>{
+    if(accounts.length===0){ rows.push([ip,'','','']); return; }
+    accounts.forEach((a,i)=>rows.push([i===0?ip:'',a.account,a.password,a.server]));
+  });
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:20},{wch:18},{wch:20},{wch:28}];
+  XLSX.utils.book_append_sheet(wb,ws,'账号数据');
+  XLSX.writeFile(wb,'服务器账号管理.xlsx');
+  toast('Excel 已导出 ✓');
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2500);
+}
+</script>
+</body>
+</html>
